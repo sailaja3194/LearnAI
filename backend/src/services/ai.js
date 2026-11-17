@@ -1,17 +1,46 @@
-async function askAI(messages) {
-  const key = process.env.AI_API_KEY;
-  if (!key) return null;
-  const base = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
-  const response = await fetch(`${base}/chat/completions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model: process.env.AI_MODEL || 'gpt-4o-mini', messages, temperature: 0.6 })
-  });
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(`AI provider error (${response.status}): ${detail.slice(0, 300)}`);
+
+import { GoogleGenAI } from '@google/genai';
+
+export async function askAI(messages) {
+  const key = process.env.GEMINI_API_KEY;
+
+  if (!key) {
+    throw new Error('Gemini API key is missing.');
   }
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content || null;
+
+  if (!Array.isArray(messages) || messages.length === 0) {
+    throw new Error('Please enter a question.');
+  }
+
+  try {
+    const ai = new GoogleGenAI({
+      apiKey: key
+    });
+
+    const prompt = messages
+      .map((message) => {
+        const role =
+          message.role === 'assistant' ? 'Assistant' : 'Student';
+
+        return `${role}: ${message.content}`;
+      })
+      .join('\n\n');
+
+    const response = await ai.models.generateContent({
+      model: process.env.AI_MODEL || 'gemini-3.8-flash',
+      contents: prompt
+    });
+
+    const answer = response.text;
+
+    if (!answer) {
+      throw new Error('Gemini returned an empty response.');
+    }
+
+    return answer;
+
+  } catch (error) {
+    console.error('Gemini API Error:', error);
+    throw error;
+  }
 }
-module.exports = { askAI };

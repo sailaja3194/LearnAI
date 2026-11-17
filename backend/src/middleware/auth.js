@@ -1,12 +1,40 @@
-const jwt = require('jsonwebtoken');
-module.exports = function auth(req, res, next) {
-  const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-  if (!token) return res.status(401).json({ message: 'Please sign in to continue.' });
+
+import jwt from 'jsonwebtoken';
+import User from '../models/User.js';
+
+const auth = async (req, res, next) => {
   try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    const header = req.headers.authorization || '';
+
+    if (!header.startsWith('Bearer ')) {
+      return res.status(401).json({
+        message: 'Please sign in to continue.'
+      });
+    }
+
+    const token = header.slice(7);
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+    const user = await User.findById(decoded.id).select('-password');
+
+    if (!user) {
+      return res.status(401).json({
+        message: 'User not found. Please sign in again.'
+      });
+    }
+
+    req.user = user;
+
     next();
-  } catch {
-    return res.status(401).json({ message: 'Session expired. Please sign in again.' });
+
+  } catch (error) {
+    console.error('Authentication error:', error.message);
+
+    return res.status(401).json({
+      message: 'Session expired. Please sign in again.'
+    });
   }
 };
+
+export default auth;
